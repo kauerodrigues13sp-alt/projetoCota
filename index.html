@@ -3,27 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GlobalFX Pro - Conversor de Moedas</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <title>GlobalFX PRO - Câmbio & Cotações</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
     <div class="bg-grid"></div>
+    <div class="digital-ocean"></div>
+    <div class="ocean-particles" id="oceanParticles"></div>
     <div class="bg-glow glow-1"></div>
     <div class="bg-glow glow-2"></div>
     <div class="bg-glow glow-3"></div>
 
     <header>
         <div class="logo">
-            🌐 Global<span>FX</span> <span class="version-tag">PRO</span>
+            GlobalFX <span>PRO</span>
         </div>
-        <div class="header-actions">
-            <button id="themeToggleBtn" class="btn-theme-toggle">🌙 Dark</button>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <span class="version-tag">v2.5 Live</span>
+            <button class="btn-theme-toggle" id="themeToggleBtn">🌙 Dark</button>
         </div>
     </header>
 
@@ -34,7 +39,6 @@
         </div>
 
         <div class="converter-card">
-            
             <div class="watchlist-container">
                 <span class="watchlist-label">Favoritos:</span>
                 <div class="watchlist-chips">
@@ -47,21 +51,45 @@
 
             <div class="currency-row">
                 <div class="form-group flex-1">
-                    <label for="currencyFrom">De (Origem)</label>
-                    <select id="currencyFrom"></select>
+                    <label>De (Origem)</label>
+                    <div class="custom-dropdown" id="dropdownFrom">
+                        <div class="dropdown-selected" id="selectedFrom">
+                            <span>🇺🇸 USD - Dólar Americano</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </div>
+                        <div class="dropdown-menu" id="menuFrom">
+                            <div class="dropdown-search-wrapper">
+                                <input type="text" class="dropdown-search" placeholder="Pesquisar moeda..." id="searchFrom">
+                            </div>
+                            <div class="dropdown-options" id="optionsFrom"></div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="currencyFrom" value="USD">
                 </div>
 
-                <button id="swapBtn" class="btn-swap" title="Inverter Moedas">⇄</button>
+                <button class="btn-swap" id="swapBtn" title="Inverter Moedas">⇄</button>
 
                 <div class="form-group flex-1">
-                    <label for="currencyTo">Para (Destino)</label>
-                    <select id="currencyTo"></select>
+                    <label>Para (Destino)</label>
+                    <div class="custom-dropdown" id="dropdownTo">
+                        <div class="dropdown-selected" id="selectedTo">
+                            <span>🇧🇷 BRL - Real Brasileiro</span>
+                            <span class="dropdown-arrow">▼</span>
+                        </div>
+                        <div class="dropdown-menu" id="menuTo">
+                            <div class="dropdown-search-wrapper">
+                                <input type="text" class="dropdown-search" placeholder="Pesquisar moeda..." id="searchTo">
+                            </div>
+                            <div class="dropdown-options" id="optionsTo"></div>
+                        </div>
+                    </div>
+                    <input type="hidden" id="currencyTo" value="BRL">
                 </div>
             </div>
 
             <div class="form-group">
-                <label for="amountInput">Valor a Converter</label>
-                <input type="text" id="amountInput" value="100" placeholder="Ex: 100 ou 100*2">
+                <label for="amountInput">Valor</label>
+                <input type="text" id="amountInput" value="1">
                 <div class="quick-add-buttons">
                     <button class="btn-quick" data-add="10">+10</button>
                     <button class="btn-quick" data-add="50">+50</button>
@@ -71,7 +99,7 @@
             </div>
 
             <div class="keypad-container">
-                <label>Teclado de Cálculo Rápido</label>
+                <label>Teclado Rápido</label>
                 <div class="keypad-grid">
                     <button class="key" data-key="7">7</button>
                     <button class="key" data-key="8">8</button>
@@ -92,83 +120,71 @@
                 </div>
             </div>
 
-            <div class="currency-row">
-                <div class="form-group flex-1">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+                <div class="form-group" style="margin-bottom:0;">
                     <label for="dateInput">Data do Câmbio</label>
                     <input type="date" id="dateInput">
                 </div>
-                <div class="form-group flex-1">
-                    <label for="targetRateInput">Alerta de Meta (Opcional)</label>
-                    <input type="number" id="targetRateInput" placeholder="Ex: 5.20" step="0.01">
+                <div class="form-group" style="margin-bottom:0; justify-content: flex-end;">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; margin-top: 10px;">
+                        <input type="checkbox" id="taxToggle" style="width: 18px; height: 18px; accent-color: var(--accent-green);">
+                        <span style="font-size: 0.85rem; font-weight: 700;">Incluir IOF / Viagem (3.1%)</span>
+                    </label>
                 </div>
             </div>
 
-            <div class="form-group">
-                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="taxToggle"> ✈️ Incluir Taxas de Cartão/Viagem (+3.1% IOF/Margem)
-                </label>
-            </div>
+            <button class="btn-fetch" id="searchBtn">Forçar Atualização</button>
 
-            <button id="searchBtn" class="btn-fetch">🔥 CALCULAR COTAÇÃO NOW</button>
-
-            <div id="resultBox" class="result-box" style="display: none;">
+            <div class="result-box" id="resultBox" style="display: none;">
                 <div class="result-header">
-                    <span id="resPair" class="result-title">USD ➔ BRL</span>
+                    <div>
+                        <span style="font-size: 0.8rem; color: var(--text-secondary); display: block;">Resultado da Conversão</span>
+                        <span class="result-title" id="resPair">USD ➔ BRL</span>
+                    </div>
                     <div class="action-buttons">
-                        <button id="copyBtn" class="btn-action">📋 Copiar</button>
-                        <button id="shareBtn" class="btn-action">💬 Whats</button>
-                        <button id="pdfBtn" class="btn-action">📄 PDF</button>
+                        <button class="btn-action" id="copyBtn">📋 Copiar</button>
+                        <button class="btn-action" id="shareBtn">💬 WhatsApp</button>
+                        <button class="btn-action" id="pdfBtn">📥 PDF</button>
                     </div>
                 </div>
 
-                <div class="result-row">
-                    <span>Valor Convertido:</span>
-                    <span id="resTotal" class="result-value">R$ 0,00</span>
+                <div class="result-value" id="resTotal">R$ 0,00</div>
+
+                <div id="taxBreakdownRow" style="display: none; justify-content: space-between; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">
+                    <span>Valor Puro (sem impostos):</span>
+                    <span id="resPureValue" style="font-weight: 700; color: var(--text-primary);">R$ 0,00</span>
                 </div>
 
-                <div id="taxBreakdownRow" class="result-row" style="display: none; font-size: 0.85rem; color: var(--text-secondary);">
-                    <span>Valor Comercial Puro:</span>
-                    <span id="resPureValue">R$ 0,00</span>
+                <div class="savings-card" id="savingsText">
+                    Você economiza cerca de <strong>R$ 0,00</strong> em relação a bancos tradicionais.
                 </div>
 
-                <div class="savings-card">
-                    💡 <span id="savingsText">Você economiza em relação a taxas bancárias tradicionais.</span>
-                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px; font-weight: 700;">Conversão para outras moedas:</div>
+                <div class="multi-grid" id="multiGrid"></div>
 
-                <div class="multi-conversion-card">
-                    <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 8px;">COMPARAÇÃO RÁPIDA:</span>
-                    <div id="multiGrid" class="multi-grid"></div>
-                </div>
-
-                <div class="qrcode-container">
-                    <span>Escanear ou Clicar para Compartilhar:</span>
-                    <div id="qrcode"></div>
-                </div>
+                <div class="qrcode-container" id="qrcode"></div>
 
                 <div class="chart-container">
                     <canvas id="sparklineChart"></canvas>
                 </div>
 
-                <div style="text-align: right; margin-top: 10px; font-size: 0.75rem; color: var(--text-secondary);">
-                    Atualizado em: <span id="resTime">-</span>
-                </div>
+                <div style="text-align: right; margin-top: 12px; font-size: 0.75rem; color: var(--text-secondary);" id="resTime"></div>
             </div>
-
         </div>
 
         <div class="history-card">
-            <div class="result-header">
-                <span class="result-title">🕒 Histórico Recente</span>
-                <button id="clearHistoryBtn" class="btn-clear-history">Limpar Tudo</button>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 style="font-size: 1.1rem; font-weight: 800;">Histórico de Cálculos</h3>
+                <button class="btn-clear-history" id="clearHistoryBtn">Limpar Histórico</button>
             </div>
-            <ul id="historyList" class="history-list">
-                <li class="empty-history">Nenhum cálculo efetuado ainda.</li>
+            <ul class="history-list" id="historyList">
+                <li style="color: var(--text-secondary); text-align: center; padding: 10px;">Nenhum cálculo efetuado ainda.</li>
             </ul>
         </div>
     </main>
 
     <footer>
-        <p>GlobalFX Pro &copy; 2026 - Todos os direitos reservados.</p>
+        <p>© 2026 GlobalFX PRO • Taxas simuladas em tempo real</p>
     </footer>
 
     <script src="script.js"></script>

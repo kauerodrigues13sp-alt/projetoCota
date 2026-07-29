@@ -9,26 +9,23 @@ document.addEventListener('DOMContentLoaded', () => {
             osc.frequency.setValueAtTime(987.77, audioCtx.currentTime); 
             osc.frequency.exponentialRampToValueAtTime(1318.51, audioCtx.currentTime + 0.08); 
 
-            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
 
             osc.connect(gain);
             gain.connect(audioCtx.destination);
 
             osc.start();
-            osc.stop(audioCtx.currentTime + 0.25);
+            osc.stop(audioCtx.currentTime + 0.2);
         } catch (e) {
             console.log("Áudio bloqueado até interação inicial.");
         }
     }
 
     const themeToggleBtn = document.getElementById('themeToggleBtn');
-    const currencyFrom = document.getElementById('currencyFrom');
-    const currencyTo = document.getElementById('currencyTo');
     const swapBtn = document.getElementById('swapBtn');
     const amountInput = document.getElementById('amountInput');
     const taxToggle = document.getElementById('taxToggle');
-    const targetRateInput = document.getElementById('targetRateInput');
     const dateInput = document.getElementById('dateInput');
     const searchBtn = document.getElementById('searchBtn');
     const resultBox = document.getElementById('resultBox');
@@ -56,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let chartInstance = null;
     let currentCalculation = null;
+    let soundTimeout = null;
 
     const currencies = [
         { code: 'USD', name: '🇺🇸 USD - Dólar Americano' },
@@ -75,6 +73,120 @@ document.addEventListener('DOMContentLoaded', () => {
         'AUD': 3.58, 'CHF': 6.10, 'JPY': 0.035, 'BTC': 345000.0, 'ETH': 18500.0
     };
 
+    let currentFromCode = 'USD';
+    let currentToCode = 'BRL';
+
+    function setupCustomDropdowns() {
+        const dropdownFrom = document.getElementById('dropdownFrom');
+        const selectedFrom = document.getElementById('selectedFrom');
+        const searchFrom = document.getElementById('searchFrom');
+        const optionsFrom = document.getElementById('optionsFrom');
+        const hiddenFrom = document.getElementById('currencyFrom');
+
+        const dropdownTo = document.getElementById('dropdownTo');
+        const selectedTo = document.getElementById('selectedTo');
+        const searchTo = document.getElementById('searchTo');
+        const optionsTo = document.getElementById('optionsTo');
+        const hiddenTo = document.getElementById('currencyTo');
+
+        function renderOptions(container, searchVal, type) {
+            container.innerHTML = '';
+            const filtered = currencies.filter(c => c.name.toLowerCase().includes(searchVal.toLowerCase()));
+
+            if (filtered.length === 0) {
+                container.innerHTML = '<div style="padding: 12px; text-align: center; color: var(--text-secondary); font-size: 0.85rem;">Nenhuma moeda encontrada</div>';
+                return;
+            }
+
+            filtered.forEach(c => {
+                const div = document.createElement('div');
+                div.className = `dropdown-option ${(type === 'from' ? currentFromCode : currentToCode) === c.code ? 'selected' : ''}`;
+                div.textContent = c.name;
+                div.addEventListener('click', () => {
+                    if (type === 'from') {
+                        currentFromCode = c.code;
+                        selectedFrom.querySelector('span').textContent = c.name;
+                        hiddenFrom.value = c.code;
+                        dropdownFrom.classList.remove('active');
+                    } else {
+                        currentToCode = c.code;
+                        selectedTo.querySelector('span').textContent = c.name;
+                        hiddenTo.value = c.code;
+                        dropdownTo.classList.remove('active');
+                    }
+                    calculateFX(true);
+                });
+                container.appendChild(div);
+            });
+        }
+
+        selectedFrom.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dropdownTo.classList.remove('active');
+            dropdownFrom.classList.toggle('active');
+            if (dropdownFrom.classList.contains('active')) {
+                searchFrom.value = '';
+                renderOptions(optionsFrom, '', 'from');
+                searchFrom.focus();
+            }
+        });
+
+        searchFrom.addEventListener('input', () => {
+            renderOptions(optionsFrom, searchFrom.value, 'from');
+        });
+
+        selectedTo.addEventListener('click', (e) => {
+            e.stopPropagation();
+            dropdownFrom.classList.remove('active');
+            dropdownTo.classList.toggle('active');
+            if (dropdownTo.classList.contains('active')) {
+                searchTo.value = '';
+                renderOptions(optionsTo, '', 'to');
+                searchTo.focus();
+            }
+        });
+
+        searchTo.addEventListener('input', () => {
+            renderOptions(optionsTo, searchTo.value, 'to');
+        });
+
+        document.addEventListener('click', () => {
+            dropdownFrom.classList.remove('active');
+            dropdownTo.classList.remove('active');
+        });
+
+        renderOptions(optionsFrom, '', 'from');
+        renderOptions(optionsTo, '', 'to');
+    }
+
+    function updateDropdownUI() {
+        const itemFrom = currencies.find(c => c.code === currentFromCode);
+        const itemTo = currencies.find(c => c.code === currentToCode);
+        if (itemFrom) document.querySelector('#selectedFrom span').textContent = itemFrom.name;
+        if (itemTo) document.querySelector('#selectedTo span').textContent = itemTo.name;
+        document.getElementById('currencyFrom').value = currentFromCode;
+        document.getElementById('currencyTo').value = currentToCode;
+    }
+
+    function createOceanParticles() {
+        const container = document.getElementById('oceanParticles');
+        if (!container) return;
+        container.innerHTML = '';
+        
+        for (let i = 0; i < 35; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            const size = Math.random() * 3 + 1;
+            p.style.width = `${size}px`;
+            p.style.height = `${size}px`;
+            p.style.left = `${Math.random() * 100}vw`;
+            p.style.bottom = `${Math.random() * 50}vh`;
+            p.style.animationDuration = `${Math.random() * 3 + 2}s`;
+            p.style.animationDelay = `${Math.random() * 3}s`;
+            container.appendChild(p);
+        }
+    }
+
     function init() {
         const today = new Date().toISOString().split('T')[0];
         if (dateInput) {
@@ -82,34 +194,15 @@ document.addEventListener('DOMContentLoaded', () => {
             dateInput.max = today;
         }
 
-        if (currencyFrom && currencyFrom.options.length <= 1) {
-            currencyFrom.innerHTML = '';
-            currencies.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.code;
-                opt.textContent = c.name;
-                if (c.code === 'USD') opt.selected = true;
-                currencyFrom.appendChild(opt);
-            });
-        }
-
-        if (currencyTo && currencyTo.options.length <= 1) {
-            currencyTo.innerHTML = '';
-            currencies.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.code;
-                opt.textContent = c.name;
-                if (c.code === 'BRL') opt.selected = true;
-                currencyTo.appendChild(opt);
-            });
-        }
-
         if (localStorage.getItem('theme') === 'light') {
             document.body.classList.add('light-mode');
             if (themeToggleBtn) themeToggleBtn.textContent = '☀️ Light';
         }
 
+        setupCustomDropdowns();
+        createOceanParticles();
         renderHistory();
+        calculateFX(false);
     }
 
     themeToggleBtn?.addEventListener('click', () => {
@@ -121,7 +214,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     chips.forEach(chip => {
         chip.addEventListener('click', () => {
-            if (currencyFrom) currencyFrom.value = chip.dataset.symbol;
+            currentFromCode = chip.dataset.symbol;
+            updateDropdownUI();
+            calculateFX(true);
         });
     });
 
@@ -131,14 +226,16 @@ document.addEventListener('DOMContentLoaded', () => {
             let val = parseFloat(amountInput.value) || 0;
             val += parseFloat(btn.dataset.add);
             amountInput.value = val;
+            calculateFX(true);
         });
     });
 
     swapBtn?.addEventListener('click', () => {
-        if (!currencyFrom || !currencyTo) return;
-        const temp = currencyFrom.value;
-        currencyFrom.value = currencyTo.value;
-        currencyTo.value = temp;
+        const temp = currentFromCode;
+        currentFromCode = currentToCode;
+        currentToCode = temp;
+        updateDropdownUI();
+        calculateFX(true);
     });
 
     keys.forEach(key => {
@@ -150,6 +247,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 amountInput.value += keyValue;
             }
+            calculateFX(true);
         });
     });
 
@@ -157,12 +255,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!amountInput) return;
         amountInput.value = amountInput.value.slice(0, -1);
         if (amountInput.value === '') amountInput.value = '0';
+        calculateFX(true);
     });
 
-    function cleanCurrencyCode(val) {
-        if (!val) return 'USD';
-        return val.toString().trim().substring(0, 3).toUpperCase();
-    }
+    amountInput?.addEventListener('input', () => calculateFX(false));
+    taxToggle?.addEventListener('change', () => calculateFX(true));
+    dateInput?.addEventListener('change', () => calculateFX(false));
 
     function formatCurrency(val, currencyCode) {
         return new Intl.NumberFormat('pt-BR', {
@@ -180,21 +278,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function calculateFX(e) {
-        if (e) { e.preventDefault(); }
-
-        playCashSound();
-
+    function calculateFX(saveToHistoryLog = true) {
         const rawAmount = amountInput ? amountInput.value : '1';
         const amount = parseFloat(evalExpression(rawAmount)) || 0;
-        const from = cleanCurrencyCode(currencyFrom?.value || 'USD');
-        const to = cleanCurrencyCode(currencyTo?.value || 'BRL');
+        const from = currentFromCode;
+        const to = currentToCode;
         const date = dateInput?.value || new Date().toISOString().split('T')[0];
         const isTravelMode = taxToggle ? taxToggle.checked : false;
 
         if (amount <= 0) {
-            alert('Por favor, insira um valor válido.');
+            if (resTotal) resTotal.textContent = formatCurrency(0, to);
             return;
+        }
+
+        if (saveToHistoryLog) {
+            clearTimeout(soundTimeout);
+            soundTimeout = setTimeout(() => playCashSound(), 150);
         }
 
         const rateFromInBRL = fallbackRatesInBRL[from] || 5.0;
@@ -219,7 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const bankCost = finalTotal * 1.05;
         const savings = bankCost - finalTotal;
         if (savingsText) {
-            savingsText.innerHTML = `Você economiza cerca de <strong>${formatCurrency(savings, to)}</strong> em relação a bancos operacionais.`;
+            savingsText.innerHTML = `Você economiza cerca de <strong>${formatCurrency(savings, to)}</strong> em relação a bancos tradicionais.`;
         }
 
         currentCalculation = { amount, from, to, finalTotal, pureRate, date, isTravelMode };
@@ -237,10 +336,15 @@ document.addEventListener('DOMContentLoaded', () => {
             resTime.textContent = `${now.toLocaleDateString('pt-BR')} ${now.toLocaleTimeString('pt-BR')}`;
         }
 
-        saveHistory(currentCalculation);
+        if (saveToHistoryLog) {
+            saveHistory(currentCalculation);
+        }
     }
 
-    if (searchBtn) searchBtn.addEventListener('click', calculateFX);
+    searchBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        calculateFX(true);
+    });
 
     function generateQRCodeFast(calc) {
         if (!qrcodeContainer) return;
@@ -333,6 +437,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function saveHistory(calc) {
         const history = JSON.parse(localStorage.getItem('fx_history') || '[]');
+        if (history.length > 0 && history[0].amount === calc.amount && history[0].from === calc.from && history[0].to === calc.to) {
+            return;
+        }
         history.unshift({ ...calc, id: Date.now() });
         if (history.length > 8) history.pop();
         localStorage.setItem('fx_history', JSON.stringify(history));
@@ -345,7 +452,7 @@ document.addEventListener('DOMContentLoaded', () => {
         historyList.innerHTML = '';
 
         if (history.length === 0) {
-            historyList.innerHTML = '<li class="empty-history">Nenhum cálculo efetuado ainda.</li>';
+            historyList.innerHTML = '<li class="empty-history" style="color: var(--text-secondary); text-align: center; padding: 10px;">Nenhum cálculo efetuado ainda.</li>';
             return;
         }
 
